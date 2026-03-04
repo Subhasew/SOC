@@ -1,0 +1,184 @@
+@page "/orders"
+@inject IHttpClientFactory HttpClientFactory
+
+<h2>Orders</h2>
+
+<section class="panel">
+    <h3>Place Order (Workflow)</h3>
+    <EditForm Model="placeModel" OnValidSubmit="PlaceOrder">
+        <div class="form-grid">
+            <label>Seller Id</label>
+            <InputNumber @bind-Value="placeModel.SellerId" />
+
+            <label>Blanket Model Id</label>
+            <InputNumber @bind-Value="placeModel.BlanketModelId" />
+
+            <label>Quantity</label>
+            <InputNumber @bind-Value="placeModel.Quantity" />
+        </div>
+        <div class="actions">
+            <button type="submit">Place Order</button>
+        </div>
+    </EditForm>
+
+    @if (!string.IsNullOrWhiteSpace(placeResult))
+    {
+        <p class="note">@placeResult</p>
+    }
+</section>
+
+<section class="panel">
+    <h3>Order CRUD</h3>
+    <EditForm Model="editModel" OnValidSubmit="Save">
+        <div class="form-grid">
+            <label>Seller Id</label>
+            <InputNumber @bind-Value="editModel.SellerId" />
+
+            <label>Blanket Model Id</label>
+            <InputNumber @bind-Value="editModel.BlanketModelId" />
+
+            <label>Quantity</label>
+            <InputNumber @bind-Value="editModel.Quantity" />
+
+            <label>Status</label>
+            <InputSelect @bind-Value="editModel.Status">
+                @foreach (var status in Enum.GetValues<OrderStatus>())
+                {
+                    <option value="@status">@status</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="actions">
+            <button type="submit">@(isEditing ? "Update" : "Create")</button>
+            <button type="button" class="secondary" @onclick="Reset">Clear</button>
+        </div>
+    </EditForm>
+</section>
+
+<table class="grid">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Seller</th>
+            <th>Blanket Model</th>
+            <th>Quantity</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in items)
+        {
+            <tr>
+                <td>@item.Id</td>
+                <td>@item.SellerId</td>
+                <td>@item.BlanketModelId</td>
+                <td>@item.Quantity</td>
+                <td>@item.Status</td>
+                <td>@item.CreatedAtUtc</td>
+                <td>
+                    <button @onclick="() => Edit(item)">Edit</button>
+                    <button class="danger" @onclick="() => Delete(item.Id)">Delete</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<CustomerOrderDto> items = new();
+    private CustomerOrderDto editModel = new()
+    {
+        Status = OrderStatus.Created,
+        CreatedAtUtc = DateTime.UtcNow
+    };
+    private PlaceOrderRequestDto placeModel = new()
+    {
+        Quantity = 1
+    };
+    private bool isEditing;
+    private string? placeResult;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private HttpClient Api => HttpClientFactory.CreateClient("Api");
+
+    private async Task Load()
+    {
+        items = await Api.GetFromJsonAsync<List<CustomerOrderDto>>("api/Orders") ?? new();
+    }
+
+    private async Task Save()
+    {
+        if (isEditing)
+        {
+            await Api.PutAsJsonAsync($"api/Orders/{editModel.Id}", editModel);
+        }
+        else
+        {
+            var create = new CustomerOrderDto
+            {
+                Id = 0,
+                SellerId = editModel.SellerId,
+                BlanketModelId = editModel.BlanketModelId,
+                Quantity = editModel.Quantity,
+                Status = editModel.Status,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            await Api.PostAsJsonAsync("api/Orders", create);
+        }
+
+        await Load();
+        Reset();
+    }
+
+    private async Task PlaceOrder()
+    {
+        var response = await Api.PostAsJsonAsync("api/Orders/place", placeModel);
+        if (response.IsSuccessStatusCode)
+        {
+            var result = await response.Content.ReadFromJsonAsync<PlaceOrderResultDto>();
+            placeResult = result is null ? "Order placed." : $"Order {result.OrderId}: {result.Message} (Status: {result.Status})";
+        }
+        else
+        {
+            placeResult = "Failed to place order.";
+        }
+
+        await Load();
+    }
+
+    private void Edit(CustomerOrderDto item)
+    {
+        editModel = new CustomerOrderDto
+        {
+            Id = item.Id,
+            SellerId = item.SellerId,
+            BlanketModelId = item.BlanketModelId,
+            Quantity = item.Quantity,
+            Status = item.Status,
+            CreatedAtUtc = item.CreatedAtUtc
+        };
+        isEditing = true;
+    }
+
+    private async Task Delete(int id)
+    {
+        await Api.DeleteAsync($"api/Orders/{id}");
+        await Load();
+    }
+
+    private void Reset()
+    {
+        editModel = new CustomerOrderDto
+        {
+            Status = OrderStatus.Created,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        isEditing = false;
+    }
+}

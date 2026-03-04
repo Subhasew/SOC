@@ -1,0 +1,112 @@
+@page "/sellers"
+@inject IHttpClientFactory HttpClientFactory
+
+<h2>Sellers</h2>
+
+<EditForm Model="editModel" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <div class="form-grid">
+        <label>Name</label>
+        <InputText @bind-Value="editModel.Name" />
+
+        <label>Distributor Id</label>
+        <InputNumber @bind-Value="editModel.DistributorId" />
+
+        <label>Email</label>
+        <InputText @bind-Value="editModel.ContactEmail" />
+
+        <label>Phone</label>
+        <InputText @bind-Value="editModel.ContactPhone" />
+    </div>
+    <div class="actions">
+        <button type="submit">@(isEditing ? "Update" : "Create")</button>
+        <button type="button" class="secondary" @onclick="Reset">Clear</button>
+    </div>
+</EditForm>
+
+<table class="grid">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Name</th>
+            <th>Distributor Id</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in items)
+        {
+            <tr>
+                <td>@item.Id</td>
+                <td>@item.Name</td>
+                <td>@item.DistributorId</td>
+                <td>@item.ContactEmail</td>
+                <td>@item.ContactPhone</td>
+                <td>
+                    <button @onclick="() => Edit(item)">Edit</button>
+                    <button class="danger" @onclick="() => Delete(item.Id)">Delete</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<SellerDto> items = new();
+    private SellerDto editModel = new();
+    private bool isEditing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private HttpClient Api => HttpClientFactory.CreateClient("Api");
+
+    private async Task Load()
+    {
+        items = await Api.GetFromJsonAsync<List<SellerDto>>("api/Sellers") ?? new();
+    }
+
+    private async Task Save()
+    {
+        if (isEditing)
+        {
+            await Api.PutAsJsonAsync($"api/Sellers/{editModel.Id}", editModel);
+        }
+        else
+        {
+            await Api.PostAsJsonAsync("api/Sellers", editModel);
+        }
+
+        await Load();
+        Reset();
+    }
+
+    private void Edit(SellerDto item)
+    {
+        editModel = new SellerDto
+        {
+            Id = item.Id,
+            Name = item.Name,
+            DistributorId = item.DistributorId,
+            ContactEmail = item.ContactEmail,
+            ContactPhone = item.ContactPhone
+        };
+        isEditing = true;
+    }
+
+    private async Task Delete(int id)
+    {
+        await Api.DeleteAsync($"api/Sellers/{id}");
+        await Load();
+    }
+
+    private void Reset()
+    {
+        editModel = new SellerDto();
+        isEditing = false;
+    }
+}

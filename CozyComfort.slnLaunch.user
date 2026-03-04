@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "New Profile",
+    "Projects": [
+      {
+        "Path": "src\\CozyComfort.Api\\CozyComfort.Api.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "src\\CozyComfort.Client\\CozyComfort.Client.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

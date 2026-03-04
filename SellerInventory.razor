@@ -1,0 +1,106 @@
+@page "/seller-inventory"
+@inject IHttpClientFactory HttpClientFactory
+
+<h2>Seller Inventory</h2>
+
+<EditForm Model="editModel" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <div class="form-grid">
+        <label>Seller Id</label>
+        <InputNumber @bind-Value="editModel.SellerId" />
+
+        <label>Blanket Model Id</label>
+        <InputNumber @bind-Value="editModel.BlanketModelId" />
+
+        <label>Quantity</label>
+        <InputNumber @bind-Value="editModel.Quantity" />
+    </div>
+    <div class="actions">
+        <button type="submit">@(isEditing ? "Update" : "Create")</button>
+        <button type="button" class="secondary" @onclick="Reset">Clear</button>
+    </div>
+</EditForm>
+
+<table class="grid">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Seller</th>
+            <th>Blanket Model</th>
+            <th>Quantity</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in items)
+        {
+            <tr>
+                <td>@item.Id</td>
+                <td>@item.SellerId</td>
+                <td>@item.BlanketModelId</td>
+                <td>@item.Quantity</td>
+                <td>
+                    <button @onclick="() => Edit(item)">Edit</button>
+                    <button class="danger" @onclick="() => Delete(item.Id)">Delete</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<SellerInventoryDto> items = new();
+    private SellerInventoryDto editModel = new();
+    private bool isEditing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private HttpClient Api => HttpClientFactory.CreateClient("Api");
+
+    private async Task Load()
+    {
+        items = await Api.GetFromJsonAsync<List<SellerInventoryDto>>("api/SellerInventories") ?? new();
+    }
+
+    private async Task Save()
+    {
+        if (isEditing)
+        {
+            await Api.PutAsJsonAsync($"api/SellerInventories/{editModel.Id}", editModel);
+        }
+        else
+        {
+            await Api.PostAsJsonAsync("api/SellerInventories", editModel);
+        }
+
+        await Load();
+        Reset();
+    }
+
+    private void Edit(SellerInventoryDto item)
+    {
+        editModel = new SellerInventoryDto
+        {
+            Id = item.Id,
+            SellerId = item.SellerId,
+            BlanketModelId = item.BlanketModelId,
+            Quantity = item.Quantity
+        };
+        isEditing = true;
+    }
+
+    private async Task Delete(int id)
+    {
+        await Api.DeleteAsync($"api/SellerInventories/{id}");
+        await Load();
+    }
+
+    private void Reset()
+    {
+        editModel = new SellerInventoryDto();
+        isEditing = false;
+    }
+}

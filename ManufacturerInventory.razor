@@ -1,0 +1,112 @@
+@page "/manufacturer-inventory"
+@inject IHttpClientFactory HttpClientFactory
+
+<h2>Manufacturer Inventory</h2>
+
+<EditForm Model="editModel" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <div class="form-grid">
+        <label>Blanket Model Id</label>
+        <InputNumber @bind-Value="editModel.BlanketModelId" />
+
+        <label>Quantity</label>
+        <InputNumber @bind-Value="editModel.Quantity" />
+
+        <label>Production Capacity/Day</label>
+        <InputNumber @bind-Value="editModel.ProductionCapacityPerDay" />
+
+        <label>Lead Time (days)</label>
+        <InputNumber @bind-Value="editModel.LeadTimeDays" />
+    </div>
+    <div class="actions">
+        <button type="submit">@(isEditing ? "Update" : "Create")</button>
+        <button type="button" class="secondary" @onclick="Reset">Clear</button>
+    </div>
+</EditForm>
+
+<table class="grid">
+    <thead>
+        <tr>
+            <th>Id</th>
+            <th>Blanket Model</th>
+            <th>Quantity</th>
+            <th>Capacity/Day</th>
+            <th>Lead Time</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in items)
+        {
+            <tr>
+                <td>@item.Id</td>
+                <td>@item.BlanketModelId</td>
+                <td>@item.Quantity</td>
+                <td>@item.ProductionCapacityPerDay</td>
+                <td>@item.LeadTimeDays</td>
+                <td>
+                    <button @onclick="() => Edit(item)">Edit</button>
+                    <button class="danger" @onclick="() => Delete(item.Id)">Delete</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<ManufacturerInventoryDto> items = new();
+    private ManufacturerInventoryDto editModel = new();
+    private bool isEditing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+    }
+
+    private HttpClient Api => HttpClientFactory.CreateClient("Api");
+
+    private async Task Load()
+    {
+        items = await Api.GetFromJsonAsync<List<ManufacturerInventoryDto>>("api/ManufacturerInventories") ?? new();
+    }
+
+    private async Task Save()
+    {
+        if (isEditing)
+        {
+            await Api.PutAsJsonAsync($"api/ManufacturerInventories/{editModel.Id}", editModel);
+        }
+        else
+        {
+            await Api.PostAsJsonAsync("api/ManufacturerInventories", editModel);
+        }
+
+        await Load();
+        Reset();
+    }
+
+    private void Edit(ManufacturerInventoryDto item)
+    {
+        editModel = new ManufacturerInventoryDto
+        {
+            Id = item.Id,
+            BlanketModelId = item.BlanketModelId,
+            Quantity = item.Quantity,
+            ProductionCapacityPerDay = item.ProductionCapacityPerDay,
+            LeadTimeDays = item.LeadTimeDays
+        };
+        isEditing = true;
+    }
+
+    private async Task Delete(int id)
+    {
+        await Api.DeleteAsync($"api/ManufacturerInventories/{id}");
+        await Load();
+    }
+
+    private void Reset()
+    {
+        editModel = new ManufacturerInventoryDto();
+        isEditing = false;
+    }
+}
